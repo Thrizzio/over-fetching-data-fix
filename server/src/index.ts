@@ -31,20 +31,40 @@ app.get('/api/orders', async (req, res) => {
     // PROBLEM 2: N+1 Query Issue (Fetching related data in a loop instead of a join)
     // This will fire 500+ separate database queries
     const orders = await prisma.order.findMany({
-    orderBy: {
-      createdAt: 'desc'
-    },
-    skip,
-    take: limit,
-    include: {
-      user: true,
-      items: {
-        include: {
-          product: true
+      orderBy: {
+        createdAt: 'desc'
+      },
+      skip,
+      take: limit,
+
+      select: {
+        id: true,
+        status: true,
+        total: true,
+        createdAt: true,
+
+        user: {
+          select: {
+            id: true,
+            name: true
+          }
+        },
+
+        items: {
+          select: {
+            quantity: true,
+
+            product: {
+              select: {
+                id: true,
+                name: true,
+                price: true
+              }
+            }
+          }
         }
       }
-    }
-  });
+    });
 
     // PROBLEM 3: Blocking Event Loop (Sync processing of a large array)
     // Simulating heavy data transformation that freezes the server

@@ -30,15 +30,21 @@ app.get('/api/orders', async (req, res) => {
 
     // PROBLEM 2: N+1 Query Issue (Fetching related data in a loop instead of a join)
     // This will fire 500+ separate database queries
-    const ordersWithDetails = [];
-    for (const order of baseOrders) {
-      const user = await prisma.user.findUnique({ where: { id: order.userId } });
-      const items = await prisma.orderItem.findMany({ 
-        where: { orderId: order.id },
-        include: { product: true } 
-      });
-      ordersWithDetails.push({ ...order, user, items });
+    const orders = await prisma.order.findMany({
+    orderBy: {
+      createdAt: 'desc'
+    },
+    skip,
+    take: limit,
+    include: {
+      user: true,
+      items: {
+        include: {
+          product: true
+        }
+      }
     }
+  });
 
     // PROBLEM 3: Blocking Event Loop (Sync processing of a large array)
     // Simulating heavy data transformation that freezes the server
@@ -51,7 +57,17 @@ app.get('/api/orders', async (req, res) => {
       };
     });
 
-    res.json(processedData);
+    res.json({
+      data: processedData,
+      pagination: {
+        page,
+        limit,
+        total: totalOrders,
+        totalPages: Math.ceil(totalOrders / limit),
+        hasNextPage: page * limit < totalOrders,
+        hasPrevPage: page > 1
+      }
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Failed to fetch orders' });

@@ -12,8 +12,20 @@ app.use(express.json());
 app.get('/api/orders', async (req, res) => {
   try {
     // PROBLEM 1: No Pagination (Fetching all 500+ records at once)
+
+    const totalOrders = await prisma.order.count();
+
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 20;
+
+    const skip = (page - 1) * limit;
+
     const baseOrders = await prisma.order.findMany({
-      orderBy: { createdAt: 'desc' }
+      orderBy: {
+        createdAt: 'desc'
+      },
+      skip,
+      take: limit
     });
 
     // PROBLEM 2: N+1 Query Issue (Fetching related data in a loop instead of a join)
